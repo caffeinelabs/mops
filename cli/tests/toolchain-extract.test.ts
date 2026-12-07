@@ -37,7 +37,9 @@ afterAll(async () => {
 let expectTool = (dir: string) => {
   let tool = path.join(dir, "bin/tool");
   expect(fs.readFileSync(tool, "utf8")).toBe("#!/bin/sh\necho tool\n");
-  expect(fs.statSync(tool).mode & 0o777).toBe(0o755);
+  // The archive mode is 755; check only the owner bits, which a umask such as
+  // 027 or 077 leaves alone.
+  expect(fs.statSync(tool).mode & 0o700).toBe(0o700);
   expect(fs.readlinkSync(path.join(dir, "bin/link"))).toBe("../lib/data.txt");
   expect(fs.readFileSync(path.join(dir, "bin/link"), "utf8")).toBe("data\n");
   // 1 MiB spans several xz output chunks: a smaller archive never hits the
