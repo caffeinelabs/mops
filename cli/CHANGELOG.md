@@ -1,6 +1,8 @@
 # Mops CLI Changelog
 
 ## Next
+
+## 3.8.1
 - `tar` is updated from 7.5.22 to 8.0.3, which fixes 10 advisories, most of them high severity: a crafted archive could place files or links outside the extraction directory, smuggle entries through PAX headers, or crash or hang extraction. No 7.x release fixes them. `mops` uses `tar` to unpack the toolchains it downloads, such as `moc` and `wasmtime`, and to pack the docs that `mops publish` uploads; both work as before.
 - `glob` is updated to 14.0.7 and `minimatch` to 11.0.9, which fix GHSA-qxr8-q827-836c (`ignore` patterns without the brace-expansion limit), GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns), and GHSA-hqmv-qgp3-jx75 (a pattern cache that can exhaust memory). `mops` finds the same files as before.
 
