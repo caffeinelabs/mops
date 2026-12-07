@@ -1,6 +1,6 @@
 {
   "tags": {
-    "latest": "3.8.0"
+    "latest": "3.8.1"
   },
   "versions": {
     "0.41.0": {
@@ -696,6 +696,14 @@
       "commitHash": "c5388d40dcbf8d9db881126b4ea8962bf986aea2",
       "url": "https://cli.mops.one/versions/3.8.0.tgz",
       "hash": "9875732950b3a7c5127ca5b871fdf13cac92a527291cd0c3c6eb0008e35f66e2"
+    },
+    "3.8.1": {
+      "time": 1796639158375,
+      "size": 2248443,
+      "relseaseNotes": "* `tar` is updated from 7.5.22 to 8.0.3, which fixes 10 advisories, most of them high severity: a crafted archive could place files or links outside the extraction directory, smuggle entries through PAX headers, or crash or hang extraction. No 7.x release fixes them. `mops` uses `tar` to unpack the toolchains it downloads, such as `moc` and `wasmtime`, and to pack the docs that `mops publish` uploads; both work as before.\n* `glob` is updated to 14.0.7 and `minimatch` to 11.0.9, which fix GHSA-qxr8-q827-836c (`ignore` patterns without the brace-expansion limit), GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns), and GHSA-hqmv-qgp3-jx75 (a pattern cache that can exhaust memory). `mops` finds the same files as before.\n",
+      "commitHash": "d710f0e9af35cc374d8eab2ee80ca4cc45a762b7",
+      "url": "https://cli.mops.one/versions/3.8.1.tgz",
+      "hash": "664e5726df781b9311987c70f1f6dc92e44010e21ff976fa9ededad7a5f7ad49"
     }
   }
 }
