@@ -1,6 +1,8 @@
 # Mops CLI Changelog
 
 ## Next
+- `tar` is updated from 7.5.22 to 8.0.3, which fixes 10 advisories, most of them high severity: a crafted archive could place files or links outside the extraction directory, smuggle entries through PAX headers, or crash or hang extraction. No 7.x release fixes them. `mops` uses `tar` to unpack the toolchains it downloads, such as `moc` and `wasmtime`, and to pack the docs that `mops publish` uploads; both work as before.
+- `glob` is updated to 14.0.7 and `minimatch` to 11.0.9, which fix GHSA-qxr8-q827-836c (`ignore` patterns without the brace-expansion limit), GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns), and GHSA-hqmv-qgp3-jx75 (a pattern cache that can exhaust memory). `mops` finds the same files as before.
 
 ## 3.8.0
 - **Behaviour change**: `mops toolchain update` stays within the caret range of each pin, as `mops update` does for packages: the same major version, or the same minor version for `0.x.y`. A project pinned to `moc` 1.16.1 now gets the newest 1.x release instead of jumping to 2.x. When a newer release is out of range, the command names it. To cross the bound, pass the new `--major` flag. A pin that is not a semantic version, such as `wasm-opt` `133`, changes only with `--major`. A pin to a local file is always skipped, as `mops update` skips path dependencies; before, `update` replaced it with the latest release.

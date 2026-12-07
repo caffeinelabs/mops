@@ -4,7 +4,6 @@ import { Buffer } from "node:buffer";
 import { unzipSync } from "node:zlib";
 import { chmodSync } from "node:fs";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import chalk from "chalk";
 import fs from "fs-extra";
 import { Octokit } from "octokit";
@@ -132,14 +131,17 @@ export let downloadAndExtract = async (
     let XzReadableStream = xz.XzReadableStream ?? xz.default.XzReadableStream;
     // Toolchain .tar.xz archives wrap everything in one top-level directory,
     // so `strip: 1` lands their contents directly in destDir.
-    await pipeline(
-      Readable.fromWeb(
+    // Decompress in full first: tar cancels its input at the end of the
+    // archive, and xz-decompress crashes when cancelled after it finished.
+    let tarBytes = new Uint8Array(
+      await new Response(
         new XzReadableStream(Readable.toWeb(Readable.from(buffer))),
-      ),
-      extractTar({ cwd: destDir, strip: 1 }),
+      ).arrayBuffer(),
     );
+    await extractTar({ input: tarBytes, cwd: destDir, strip: 1 });
   } else if (archiveName.endsWith("tar.gz")) {
-    await pipeline(Readable.from(buffer), extractTar({ cwd: destDir }));
+    // tar detects the gzip compression itself.
+    await extractTar({ input: buffer, cwd: destDir });
   } else if (archiveName.endsWith(".gz")) {
     let destFile = path.join(
       destDir,

@@ -1,12 +1,10 @@
 import process from "node:process";
 import { spawn } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 import { globSync } from "glob";
 import { deleteSync } from "del";
 import { create as createTar } from "tar";
-import streamToPromise from "stream-to-promise";
 
 import { getRootDir } from "../mops.js";
 import { toolchain } from "./toolchain/index.js";
@@ -106,15 +104,15 @@ export async function docs(options: Partial<DocsOptions> = {}) {
     );
     files.sort();
     if (files.length) {
-      let stream = createTar(
+      await createTar(
         {
+          file: path.join(docsDir, "docs.tgz"),
           cwd: docsDir,
           gzip: true,
           portable: true,
         },
         files,
-      ).pipe(fs.createWriteStream(path.join(docsDir, "docs.tgz")));
-      await streamToPromise(stream);
+      );
     }
   }
 
