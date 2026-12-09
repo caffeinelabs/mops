@@ -6,6 +6,7 @@ Releasing is a separate document: [RELEASE.md](RELEASE.md).
 
 - Node.js >= 22 and npm
 - [bun](https://bun.sh) — `npm run build` bundles with `bun build`
+- Rust, installed with [rustup](https://rustup.rs) — `npm ci` in `cli/` builds the `cli/wasm` crate (`wasm-pack` itself comes from npm)
 - GNU tar, on macOS only (`bundle:tar` builds the reproducible tarball with `tar --sort name`, which BSD tar lacks):
 
   ```
@@ -20,9 +21,16 @@ Releasing is a separate document: [RELEASE.md](RELEASE.md).
 
 ## Dev loop
 
+In a fresh clone or worktree, install from the repo root first, so the git hooks are set up (see "Fresh clone or worktree" in the root `AGENTS.md`):
+
+```bash
+npm ci --ignore-scripts && npm run ci:postinstall && npm run prepare
+```
+
+Then:
+
 ```bash
 cd cli
-npm ci
 npm run check           # tsc --noEmit
 npm test                # Jest (all tests)
 npm test -- build.test.ts                    # single test file
