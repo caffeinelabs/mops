@@ -19,6 +19,8 @@ When checking canisters, per-canister `[canisters.<name>].args` from `mops.toml`
 
 Exits with a non-zero code if any file has errors, making it suitable for CI pipelines. Warnings do not cause a failure by default.
 
+With `moc` 1.3.0 or later, `mops check` passes `--all-libs`, which type-checks every library file of every dependency, not only the files your code imports. This lets diagnostics hint at items you haven't imported. It also means a dependency file that your `moc` version can't compile fails `mops check` even when `mops build` and `mops test` pass.
+
 ### Examples
 
 Check all canisters defined in `mops.toml`

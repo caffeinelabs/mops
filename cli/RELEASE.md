@@ -46,6 +46,10 @@ Rerun it: `gh run rerun --failed <run-id>`, or the **Re-run failed jobs** button
 
 A rerun executes the workflow file from the tag's own commit, so runs tagged before this behavior landed still fail at `npm publish`. Recover those with the manual fallback below.
 
+A transient failure fetching something upstream (a GitHub 5xx, say) is fixed the same way, by rerunning. Don't vendor upstream files such as icp-cli recipes into the repo to avoid it.
+
+After a successful publish, the npm registry can answer `version not found` for the new version for about 10 minutes. That is processing delay, not a failed publish: check `https://registry.npmjs.org/-/package/ic-mops/dist-tags` and wait. Never republish — the version is already taken.
+
 ## Manual fallback
 
 ### 1. Update changelog
