@@ -61,9 +61,9 @@ Supporting sites: `docs/` and `blog/` (Docusaurus), `cli-releases/` (Vite/Svelte
 ```bash
 npm ci --ignore-scripts && npm run ci:postinstall && npm run prepare
 ```
-This is CI's install plus the husky hooks; it needs Rust (see `cli/DEVELOPMENT.md`). A plain root `npm install` also works, but its `postinstall` runs `npm install` (not `npm ci`) in every sub-package and can rewrite their lockfiles — revert that churn before committing. Installing only inside `cli/` skips the hooks, so commits bypass lint-staged and the Lint step of the Code quality workflow fails on `prettier/prettier`.
+This is CI's install plus the husky hooks; it needs Rust (see `cli/DEVELOPMENT.md`). A plain root `npm install` also works, but its `postinstall` runs `npm install` (not `npm ci`) in every sub-package and can rewrite their lockfiles — revert that churn before committing. Installing only inside `cli/` skips the hooks, so unformatted or untypechecked code reaches CI, where the Code quality workflow's Typecheck, Lint (`prettier/prettier`), or Format step fails.
 
-Run lint and format tools from the install (`npm run lint`, `npm run fix`), not through `npx`, which can fetch a different version than the lockfile pins — a fetched ESLint 9 ignores `.eslintrc.json` entirely.
+Run lint and format tools from the install (`npm run lint`, `npm run fix`), not through `npx`, which can fetch a different version than the lockfile pins — a fetched ESLint 9 or later doesn't read `.eslintrc.json` and fails to find a config.
 
 If `tsc` reports duplicate-type errors (for example "Two different types with this name exist" on `IDL`) that CI on `main` doesn't, `cli/node_modules` has drifted from the lockfile: rebuild it with `npm ci` in `cli/`.
 
@@ -107,7 +107,7 @@ The CLI and frontend both communicate with the **main canister** (`backend/main/
 - Core config/identity: `cli/mops.ts` — reads `mops.toml` up the directory tree, identity from OS-specific config dir (`~/Library/Application Support/mops/` on macOS, `~/.config/mops/` on Linux, with XDG overrides). Network selection is not persisted: `cli/api/network.ts` reads the `MOPS_NETWORK` env var and defaults to `ic`
 - `cli/commands/` — command modules + subdirectories: `install/`, `test/`, `watch/`, `toolchain/` (moc, lintoko, wasmtime, pocket-ic)
 - `cli/api/` — IC actor creation, network selection (ic/staging/local), package file downloads, version resolution
-- Release bundle: `cli/Dockerfile` installs from `cli/package-lock.json` (there is no `bun.lock`) and `npm run bundle` runs `bun build` from `cli/environments/web/cli.ts`. `install.sh` and `mops self update` ship that bundle, so a package in `cli/package.json` that nothing imports never reaches those users — grep `bundle/cli.js` before claiming a dependency fix reaches them, and prefer removing an unused dependency over bumping it. `npm i -g ic-mops` is different: it installs every listed dependency, used or not. `cli.tgz` is reproducible: `build:wasm:*` pass `--locked` against the committed root `Cargo.lock`, and `wasm-bindgen` must stay at 0.2.116 or later (older versions order the Wasm type section nondeterministically).
+- Release bundle: `cli/Dockerfile` installs from `cli/package-lock.json` (there is no `bun.lock`) and `npm run bundle` runs `bun build` from `cli/environments/web/cli.ts`. `install.sh` and `mops self update` ship that bundle, so a package in `cli/package.json` that nothing imports never reaches those users. Before claiming a dependency fix reaches them, check that `cli/` source outside `tests/` imports the package (the minified bundle drops package names, so grepping `bundle/cli.js` for one proves nothing), and prefer removing an unused dependency over bumping it. `npm i -g ic-mops` is different: it installs every listed dependency, used or not. `cli.tgz` is reproducible: `build:wasm:*` pass `--locked` against the committed root `Cargo.lock`, and `wasm-bindgen` must stay at 0.2.116 or later (older versions order the Wasm type section nondeterministically).
 
 ### Frontend
 Svelte 5 + Vite 8, queries the main canister. Staging canister: `ogp6e-diaaa-aaaam-qajta-cai`.
