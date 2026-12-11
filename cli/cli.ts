@@ -705,7 +705,7 @@ program
   .addArgument(
     new Argument(
       "[filter...]",
-      "benchmark names to run (default: every benchmark in bench/)",
+      "benchmarks to run: a file's name or path selects that file, other text every file whose name contains it (default: every benchmark in bench/)",
     ),
   )
   .description("Run benchmarks")
@@ -722,8 +722,20 @@ program
   )
   .addOption(
     new Option(
+      "--save-dir <dir>",
+      "Save benchmark results to <dir>/<filename>.json instead",
+    ),
+  )
+  .addOption(
+    new Option(
       "--compare",
-      "Run benchmark and compare results with .bench/<filename>.json",
+      "Compare results with .bench/<filename>.json and list every changed cell",
+    ),
+  )
+  .addOption(
+    new Option(
+      "--compare-dir <dir>",
+      "Compare results with <dir>/<filename>.json instead",
     ),
   )
   // .addOption(new Option('--force-gc', 'Force GC'))
@@ -761,7 +773,13 @@ program
     const { extraArgs, args } = parseExtraArgs(filterArr);
     const filter = args[0] ?? "";
     await installAllOrExit(options);
-    await bench(filter, { ...options, extraArgs });
+    let { saveDir, compareDir, ...benchOptions } = options;
+    await bench(filter, {
+      ...benchOptions,
+      save: saveDir ?? options.save,
+      compare: compareDir ?? options.compare,
+      extraArgs,
+    });
   });
 
 // template
