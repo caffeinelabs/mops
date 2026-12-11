@@ -7,7 +7,14 @@ pub fn patch(original: &str, updated: &str) -> Result<String, String> {
     let mut doc: DocumentMut = original.parse().map_err(|e| format!("{e}"))?;
     let new: DocumentMut = updated.parse().map_err(|e| format!("{e}"))?;
     patch_table(doc.as_table_mut(), new.as_table());
-    Ok(doc.to_string())
+    let mut text = doc.to_string();
+    if !original.ends_with('\n') && text.ends_with('\n') {
+        text.pop();
+    }
+    if original.contains("\r\n") {
+        text = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    Ok(text)
 }
 
 fn patch_table(old: &mut Table, new: &Table) {
@@ -69,13 +76,34 @@ fn patch_item(old: &mut Item, new: &Item) {
             }
             patch_item(old, &Item::ArrayOfTables(array));
         }
+        (Item::Value(Value::Array(old)), Item::ArrayOfTables(new)) => {
+            let mut array = Array::new();
+            for table in new.iter() {
+                array.push(table.clone().into_inline_table());
+            }
+            patch_array(old, &array);
+        }
         _ => *old = fresh_item(new),
+    }
+}
+
+fn patch_array(old: &mut Array, new: &Array) {
+    if old.len() == new.len() {
+        for (old, new) in old.iter_mut().zip(new.iter()) {
+            patch_value(old, new);
+        }
+    } else {
+        let decor = old.decor().clone();
+        *old = new.iter().map(fresh_value).collect();
+        *old.decor_mut() = decor;
     }
 }
 
 fn patch_value(old: &mut Value, new: &Value) {
     if let (Value::InlineTable(old), Value::InlineTable(new)) = (&mut *old, new) {
         patch_inline_table(old, new);
+    } else if let (Value::Array(old), Value::Array(new)) = (&mut *old, new) {
+        patch_array(old, new);
     } else if !values_equal(old, new) {
         let decor = old.decor().clone();
         *old = fresh_value(new);
