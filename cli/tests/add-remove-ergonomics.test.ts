@@ -56,7 +56,7 @@ describe("add/remove ergonomics", () => {
 
       // the dev entry is left for sync's second, --dev call to remove
       expect(toml(cwd)).toBe(
-        '[dependencies]\n[dev-dependencies]\none = "./packages/one"\n',
+        '[dependencies]\n\n[dev-dependencies]\none = "./packages/one"\n',
       );
     });
   });
@@ -75,7 +75,7 @@ describe("add/remove ergonomics", () => {
         /Package moved one from \[dependencies\] to \[dev-dependencies\]/,
       );
       expect(toml(cwd)).toBe(
-        '[dependencies]\n[dev-dependencies]\none = "./packages/one"\n',
+        '[dependencies]\n\n[dev-dependencies]\none = "./packages/one"\n',
       );
     });
 
@@ -92,7 +92,7 @@ describe("add/remove ergonomics", () => {
         /Package moved one from \[dev-dependencies\] to \[dependencies\]/,
       );
       expect(toml(cwd)).toBe(
-        '[dev-dependencies]\n[dependencies]\none = "./packages/one"\n',
+        '[dev-dependencies]\n\n[dependencies]\none = "./packages/one"\n',
       );
     });
   });
@@ -120,7 +120,7 @@ describe("add/remove ergonomics", () => {
       expect(res.exitCode).toBe(0);
       expect(res.stdout).toMatch(/from \[dependencies\]/);
       expect(res.stdout).toMatch(/from \[dev-dependencies\]/);
-      expect(toml(cwd)).toBe("[dependencies]\n[dev-dependencies]\n");
+      expect(toml(cwd)).toBe("[dependencies]\n\n[dev-dependencies]\n");
     });
 
     test("--dev removes only the dev entry when declared twice", async () => {

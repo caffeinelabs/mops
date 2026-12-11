@@ -20,4 +20,6 @@ export default {
     "^.+\\.tsx?$": ["ts-jest", { useESM: true }],
   },
   testTimeout: 60000,
+  // Tests that call commands in-process need the bindings the CLI entry sets.
+  setupFiles: ["<rootDir>/environments/nodejs/init-wasm.ts"],
 };

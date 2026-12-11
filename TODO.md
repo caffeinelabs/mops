@@ -70,7 +70,7 @@ Refs: GH = `caffeinelabs/mops`, LIN = Linear ticket title.
 - Remove transitive deprecation warnings on `npm i -g ic-mops` (`@dfinity/*` → `@icp-sdk/core/*`, old `glob`, etc.). (LIN: remove deprecation warnings)
 - Update `bench` internal canister to `core`. (GH #354, LIN)
 - Drop `--legacy-persistence` default in `bench` (`cli/commands/bench.ts:253`).
-- Switch `@iarna/toml` → `smol-toml` (`cli/mops.ts:5`). Active maintenance, ~5x faster parse, smaller bundle, better TOML 1.0 compliance. Round-trip reformat behavior of `writeConfig` (`cli/mops.ts:229-257`) is unchanged — both are value-only parsers; comments and key ordering are still lost on `add`/`remove`/`bump`/`toolchain use`/`init`. Format preservation is a separate, harder problem (would need `@taplo/lib` or surgical string edits).
+- Switch `@iarna/toml` → `smol-toml` (`cli/mops.ts:5`). Active maintenance, ~5x faster parse, smaller bundle, better TOML 1.0 compliance. `writeConfig` keeps comments and formatting by patching the file with `toml_edit` (#926).
 
 ---
 

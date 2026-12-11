@@ -11,6 +11,7 @@ import { Config, Dependency } from "./types.js";
 import { mainActor } from "./api/actors.js";
 import { getPackageId } from "./helpers/get-package-id.js";
 import { FILE_PATH_REGEX } from "./constants.js";
+import { getWasmBindings } from "./wasm.js";
 
 // (!) make changes in pair with backend
 export let apiVersion = "1.3";
@@ -244,11 +245,11 @@ export function writeConfig(
   );
 
   let text = TOML.stringify(resConfig).trim();
-  if (
-    fs.existsSync(configFile) &&
-    fs.readFileSync(configFile).toString().endsWith("\n")
-  ) {
-    text += "\n";
+  if (fs.existsSync(configFile)) {
+    text = getWasmBindings().patch_toml(
+      fs.readFileSync(configFile).toString(),
+      text,
+    );
   }
   fs.writeFileSync(configFile, text);
 }
