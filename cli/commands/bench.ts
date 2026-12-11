@@ -40,8 +40,10 @@ type BenchOptions = {
   forceGc: boolean;
   query: boolean;
   legacyPersistence: boolean;
-  save: boolean;
-  compare: boolean;
+  /** `true` saves to `.bench/`, a string to that directory. */
+  save: boolean | string;
+  /** `true` compares with `.bench/`, a string with that directory. */
+  compare: boolean | string;
   verbose: boolean;
   silent: boolean;
   profile: "Debug" | "Release";
@@ -147,7 +149,11 @@ export async function bench(
       (file) => !isNestedCheckout(file, rootDir),
     );
   let allGlob = "**/bench?(mark)/**/*.bench.mo";
-  let files = findFiles(filter ? `**/bench?(mark)/**/*${filter}*.mo` : allGlob);
+  let allFiles = findFiles(allGlob);
+  let files = filter
+    ? (exactMatches(allFiles, filter, rootDir) ??
+      findFiles(`**/bench?(mark)/**/*${filter}*.mo`))
+    : allFiles;
   if (!files.length) {
     if (filter) {
       options.silent ||
@@ -165,7 +171,7 @@ export async function bench(
 
   files.sort();
   // Keyed against every bench file, so a filter doesn't move a file's saved results.
-  let peers = filter ? [...files, ...findFiles(allGlob)] : files;
+  let peers = filter ? [...files, ...allFiles] : files;
   let keyedFiles = [...benchKeys(files, peers, rootDir)];
 
   let benchDir = `${getRootDir()}/.mops/.bench/`;
@@ -198,6 +204,11 @@ export async function bench(
     });
 
     let benchResults: Benchmarks = [];
+    let comparison: Comparison = {
+      changes: [],
+      mismatches: new Set(),
+      compared: 0,
+    };
 
     await parallel(1, keyedFiles, async ([file, key]) => {
       if (!options.silent && !process.env.CI) {
@@ -205,9 +216,19 @@ export async function bench(
         console.log(`\nRunning ${chalk.gray(absToRel(file))}...`);
         console.log("");
       }
-      let benchResult = await runBenchFile(file, key, options, replica);
+      let benchResult = await runBenchFile(
+        file,
+        key,
+        options,
+        replica,
+        comparison,
+      );
       benchResults.push(benchResult);
     });
+
+    if (options.compare && !options.silent) {
+      printComparison(comparison);
+    }
 
     if (!process.env.CI && !options.silent) {
       console.log("Stopping replica...");
@@ -219,6 +240,14 @@ export async function bench(
     fs.rmSync(benchDir, { recursive: true, force: true });
   }
 }
+
+// The metrics `mops bench` prints a table for, with the factor to bytes for sizes.
+const TABLE_METRICS: [keyof BenchResult, string, bigint][] = [
+  ["instructions", "Instructions", 1n],
+  ["rts_heap_size", "Heap", 1n],
+  ["rts_logical_stable_memory_size", "Stable Memory", 65536n],
+  ["rts_reclaimed", "Garbage Collection", 1n],
+];
 
 function computeDiff(
   results: Map<string, BenchResult>,
@@ -261,15 +290,9 @@ function computeDiffAll(
   rows: string[],
   cols: string[],
 ): number {
-  let metrics: (keyof BenchResult)[] = [
-    "instructions",
-    "rts_heap_size",
-    "rts_logical_stable_memory_size",
-    "rts_reclaimed",
-  ];
   let diff = 0;
 
-  for (let metric of metrics) {
+  for (let [metric] of TABLE_METRICS) {
     diff += computeDiff(currentResults, prevResults, rows, cols, metric);
   }
 
@@ -372,6 +395,132 @@ function benchKeys(
   return keys;
 }
 
+// A filter naming a bench file, by name or by path, selects only that file,
+// not every file whose name contains it.
+function exactMatches(
+  files: string[],
+  filter: string,
+  rootDir: string,
+): string[] | undefined {
+  let name = filter
+    .split(path.sep)
+    .join("/")
+    .replace(/^\.\//, "")
+    .replace(/(\.bench)?\.mo$/i, "");
+  let abs = path.resolve(filter);
+  let exact = files.filter((file) => {
+    if (file === abs) {
+      return true;
+    }
+    let rel = path
+      .relative(rootDir, file)
+      .split(path.sep)
+      .join("/")
+      .replace(/\.bench\.mo$/i, "");
+    return rel === name || rel.endsWith(`/${name}`);
+  });
+  return exact.length ? exact : undefined;
+}
+
+function resultsDir(dir: boolean | string, rootDir: string): string {
+  return typeof dir === "string"
+    ? path.resolve(dir)
+    : path.join(rootDir, ".bench");
+}
+
+type Comparison = {
+  changes: {
+    file: string;
+    metric: string;
+    row: string;
+    col: string;
+    before: number;
+    after: number;
+  }[];
+  // Saved results from another compiler, replica or GC are not comparable.
+  mismatches: Set<string>;
+  // Bench files that had saved results to compare with.
+  compared: number;
+};
+
+function formatNumber(n: bigint | number): string {
+  return n.toLocaleString("en-US").replaceAll(",", "_");
+}
+
+function colorizePercent(percent: number, wrapInParens = false): string {
+  let sign = percent > 0 ? "+" : "";
+  let percentText = percent == 0 ? "0%" : sign + percent.toFixed(2) + "%";
+  let color: keyof typeof chalk =
+    percent == 0 ? "gray" : percent > 0 ? "red" : "green";
+  let parens = wrapInParens ? ["(", ")"] : ["", ""];
+  if (process.env.CI) {
+    return `$${parens[0]}{\\color{${color}}${percentText.replaceAll("%", "\\\\%")}}${parens[1]}$`;
+  } else {
+    return `${parens[0]}${chalk[color](percentText)}${parens[1]}`;
+  }
+}
+
+// Every changed cell of every file, with exact values, so a reader doesn't
+// have to scan each table for the percentages.
+function printComparison({ changes, mismatches, compared }: Comparison) {
+  if (!compared) {
+    return;
+  }
+  console.log("");
+  for (let mismatch of mismatches) {
+    console.log(chalk.yellow(mismatch));
+  }
+  if (!changes.length) {
+    console.log("No changes from the saved results.");
+    return;
+  }
+  console.log(
+    process.env.CI
+      ? "**Changes from the saved results**\n"
+      : chalk.blue("Changes from the saved results") + "\n",
+  );
+  let rows = changes.map((c) => [
+    c.file,
+    c.metric,
+    c.row,
+    c.col,
+    formatNumber(c.before),
+    formatNumber(c.after),
+    c.before === 0
+      ? "new"
+      : colorizePercent(((c.after - c.before) / c.before) * 100),
+  ]);
+  console.log(
+    markdownTable(
+      [
+        ["File", "Metric", "Row", "Column", "Before", "After", "Change"],
+        ...rows,
+      ],
+      { align: ["l", "l", "l", "l", "r", "r", "r"], stringLength: stringWidth },
+    ),
+  );
+}
+
+function settingsMismatch(
+  saved: Record<string, unknown>,
+  options: BenchOptions,
+): string | undefined {
+  let settings: [string, unknown, string][] = [
+    ["moc", saved.moc, options.compilerVersion],
+    ["pocket-ic", saved.replicaVersion, options.replicaVersion],
+    ["gc", saved.gc, options.gc],
+  ];
+  let differ = settings.filter(
+    ([, before, now]) => before && now && before !== now,
+  );
+  if (!differ.length) {
+    return undefined;
+  }
+  let list = (i: 1 | 2) =>
+    differ.map((setting) => `${setting[0]} ${setting[i]}`).join(", ");
+  return `The saved results were measured with ${list(1)}, but this run uses ${list(2)}, so the numbers are not comparable.`;
+}
+
 async function deployBenchFile(
   file: string,
   key: string,
@@ -458,6 +607,7 @@ async function runBenchFile(
   key: string,
   options: BenchOptions,
   replica: BenchReplica,
+  comparison: Comparison,
 ): Promise<Benchmark> {
   let rootDir = getRootDir();
 
@@ -466,16 +616,28 @@ async function runBenchFile(
 
   // load previous results
   let prevResults: Map<string, BenchResult> | undefined;
-  let resultsJsonFile = path.join(rootDir, ".bench", `${key}.json`);
+  let resultsJsonFile = path.join(
+    resultsDir(options.save, rootDir),
+    `${key}.json`,
+  );
   if (options.compare) {
-    if (fs.existsSync(resultsJsonFile)) {
+    let prevResultsFile = path.join(
+      resultsDir(options.compare, rootDir),
+      `${key}.json`,
+    );
+    if (fs.existsSync(prevResultsFile)) {
       let prevResultsJson = JSON.parse(
-        fs.readFileSync(resultsJsonFile).toString(),
+        fs.readFileSync(prevResultsFile).toString(),
       );
       prevResults = new Map(prevResultsJson.results);
+      comparison.compared++;
+      let mismatch = settingsMismatch(prevResultsJson, options);
+      if (mismatch) {
+        comparison.mismatches.add(mismatch);
+      }
     } else {
       console.log(
-        chalk.yellow(`No previous results found "${resultsJsonFile}"`),
+        chalk.yellow(`No previous results found "${prevResultsFile}"`),
       );
     }
   }
@@ -499,25 +661,8 @@ async function runBenchFile(
     () => [],
   );
 
-  let formatNumber = (n: bigint | number): string => {
-    return n.toLocaleString("en-US").replaceAll(",", "_");
-  };
-
   let formatSize = (n: bigint | number): string => {
     return filesize(n, { standard: "iec", round: 2 });
-  };
-
-  let colorizePercent = (percent: number, wrapInParens = false): string => {
-    let sign = percent > 0 ? "+" : "";
-    let percentText = percent == 0 ? "0%" : sign + percent.toFixed(2) + "%";
-    let color: keyof typeof chalk =
-      percent == 0 ? "gray" : percent > 0 ? "red" : "green";
-    let parens = wrapInParens ? ["(", ")"] : ["", ""];
-    if (process.env.CI) {
-      return `$${parens[0]}{\\color{${color}}${percentText.replace("%", "\\\\%")}}${parens[1]}$`;
-    } else {
-      return `${parens[0]}${chalk[color](percentText)}${parens[1]}`;
-    }
   };
 
   let getTable = (prop: keyof BenchResult): string => {
@@ -648,6 +793,29 @@ async function runBenchFile(
         ? await actor.runCellQuery(BigInt(rowIndex), BigInt(colIndex))
         : await actor.runCellUpdateAwait(BigInt(rowIndex), BigInt(colIndex));
       results.set(`${row}:${col}`, res);
+
+      let prevRes = prevResults?.get(`${row}:${col}`);
+      if (prevRes) {
+        for (let [metric, name, scale] of TABLE_METRICS) {
+          // Results saved by an older mops can lack a metric.
+          if (prevRes[metric] == null) {
+            continue;
+          }
+          // Saved results hold numbers, not bigints.
+          let before = Number(BigInt(prevRes[metric]) * scale);
+          let after = Number(res[metric] * scale);
+          if (before !== after) {
+            comparison.changes.push({
+              file: absToRel(file),
+              metric: name,
+              row,
+              col,
+              before,
+              after,
+            });
+          }
+        }
+      }
 
       // @ts-ignore
       instructionsCells[rowIndex][colIndex] = res.instructions;
