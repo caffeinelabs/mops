@@ -48,7 +48,17 @@ fn patch_inline_table(old: &mut InlineTable, new: &InlineTable) {
         match old.get_mut(key) {
             Some(old_value) => patch_value(old_value, new_value),
             None => {
-                old.insert(key, fresh_value(new_value));
+                // The space before `}` belongs to the last value; hand it to the new last one.
+                let suffix = old.iter_mut().last().and_then(|(_, last)| {
+                    let suffix = last.decor().suffix().cloned();
+                    last.decor_mut().set_suffix("");
+                    suffix
+                });
+                let mut value = fresh_value(new_value);
+                if let Some(suffix) = suffix {
+                    value.decor_mut().set_suffix(suffix);
+                }
+                old.insert(key, value);
             }
         }
     }
