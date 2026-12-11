@@ -1,2 +1,9 @@
 [dependencies]
+# Replace with the published version once released:
+# one = "0.1.0"
 one = "./packages/one"
+two = "./packages/two" # pinned to the local copy
+
+[moc]
+# Comments and formatting outside the removed dependency stay as written.
+args = ["--max-stable-pages", "2097152"]

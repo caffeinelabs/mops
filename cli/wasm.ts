@@ -33,6 +33,8 @@ export interface WasmBindings {
     originalCandid: string,
   ) => string | undefined;
   encode_candid_args: (args: string, candidInterface: string) => Uint8Array;
+  /** `original` TOML holding the values of `updated`, with the comments and formatting of unchanged keys kept. */
+  patch_toml: (original: string, updated: string) => string;
   analyze_wasm_function_complexity: (
     bytes: Uint8Array,
     threshold: number,

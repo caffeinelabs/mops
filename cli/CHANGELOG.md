@@ -1,6 +1,7 @@
 # Mops CLI Changelog
 
 ## Next
+- Commands that edit `mops.toml`, such as `mops add`, `mops remove`, `mops update` and `mops toolchain use`, keep its comments and formatting. They change only the keys they edit; before, they rewrote the whole file, which deleted every comment and reformatted arrays (#926).
 - **Behaviour change**: a `mops bench` filter that names a benchmark file runs only that file. `mops bench sort` runs `bench/sort.bench.mo` but no longer `bench/sortBig.bench.mo`. The name can include directories or the `.bench.mo` suffix, such as `mops bench bench/sort.bench.mo`. A filter that names no file still runs every file whose name contains it.
 - `mops bench --save-dir <dir>` and `mops bench --compare-dir <dir>` save to and compare with a directory other than `.bench/`, so a baseline measured in another checkout can be reused across branches.
 - `mops bench --compare` lists every cell that changed from the saved results after the tables, with exact values, and warns when the saved results were measured with another `moc` version, PocketIC version, or GC.
