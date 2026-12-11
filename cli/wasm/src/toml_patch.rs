@@ -66,16 +66,6 @@ fn patch_item(old: &mut Item, new: &Item) {
                 patch_table(old, new);
             }
         }
-        (Item::ArrayOfTables(_), Item::Value(Value::Array(new)))
-            if new.iter().all(Value::is_inline_table) =>
-        {
-            let tables = new.iter().filter_map(Value::as_inline_table);
-            let mut array = ArrayOfTables::new();
-            for table in tables {
-                array.push(table.clone().into_table());
-            }
-            patch_item(old, &Item::ArrayOfTables(array));
-        }
         (Item::Value(Value::Array(old)), Item::ArrayOfTables(new)) => {
             let mut array = Array::new();
             for table in new.iter() {
@@ -122,14 +112,6 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         }
         (Value::Boolean(a), Value::Boolean(b)) => a.value() == b.value(),
         (Value::Datetime(a), Value::Datetime(b)) => a.value() == b.value(),
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| values_equal(a, b))
-        }
-        (Value::InlineTable(a), Value::InlineTable(b)) => {
-            a.len() == b.len()
-                && a.iter()
-                    .all(|(key, a)| b.get(key).is_some_and(|b| values_equal(a, b)))
-        }
         _ => false,
     }
 }
