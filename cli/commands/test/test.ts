@@ -315,6 +315,12 @@ export async function testWithReporter(
     // print logs immediately for replica tests because we run them one-by-one
     let mmf = new MMF1(mode === "replica" ? "print" : "store", absToRel(file));
 
+    // same-named tests in different folders must not share a wasm file
+    let wasmFile = path.join(
+      testTempDir,
+      `${absToRel(file).replace(/\.mo$/, "").replace(/[\\/]/g, "__")}.wasm`,
+    );
+
     let promise = new Promise<void>((resolve) => {
       let mocArgs = [
         "--hide-warnings",
@@ -340,8 +346,6 @@ export async function testWithReporter(
       }
       // build and run wasm
       else if (mode === "wasi") {
-        let wasmFile = `${path.join(testTempDir, path.parse(file).name)}.wasm`;
-
         // build
         let buildProc = spawn(
           mocPath,
@@ -409,8 +413,6 @@ export async function testWithReporter(
       }
       // build and execute in replica
       else if (mode === "replica") {
-        let wasmFile = `${path.join(testTempDir, path.parse(file).name)}.wasm`;
-
         // build
         let buildProc = spawn(mocPath, [`-o=${wasmFile}`, ...mocArgs], {
           signal,
