@@ -1,6 +1,7 @@
 # Mops CLI Changelog
 
 ## Next
+- `mops test` no longer fails at random when two test files share a name in different folders, such as `test/Map.test.mo` and `test/pure/Map.test.mo`. Both compiled to the same wasm file, so a test running in parallel could load the other's wasm while it was being written, or after it was deleted. Each test now gets its own wasm file.
 
 ## 3.8.1
 - `tar` is updated from 7.5.22 to 8.0.3, which fixes 10 advisories, most of them high severity: a crafted archive could place files or links outside the extraction directory, smuggle entries through PAX headers, or crash or hang extraction. No 7.x release fixes them. `mops` uses `tar` to unpack the toolchains it downloads, such as `moc` and `wasmtime`, and to pack the docs that `mops publish` uploads; both work as before.
