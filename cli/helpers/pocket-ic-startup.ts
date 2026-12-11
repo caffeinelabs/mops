@@ -114,7 +114,7 @@ export async function createClientOrStopServer<T>(
   try {
     return await createClient();
   } catch (error) {
-    await server.stop().catch(() => {});
+    await stopServer(server);
     throw error;
   }
 }
