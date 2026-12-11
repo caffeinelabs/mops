@@ -1,6 +1,9 @@
 # Mops CLI Changelog
 
 ## Next
+- **Behaviour change**: a `mops bench` filter that names a benchmark file runs only that file. `mops bench sort` runs `bench/sort.bench.mo` but no longer `bench/sortBig.bench.mo`. The name can include directories or the `.bench.mo` suffix, such as `mops bench bench/sort.bench.mo`. A filter that names no file still runs every file whose name contains it.
+- `mops bench --save <dir>` and `mops bench --compare <dir>` save to and compare with a directory other than `.bench/`, so a baseline measured in another checkout can be reused across branches.
+- `mops bench --compare` lists every changed cell of every file after the tables, with exact values, and warns when the saved results were measured with another `moc` version, PocketIC version, or GC.
 
 ## 3.8.2
 - `mops test` no longer fails at random when two test files share a name in different folders, such as `test/Map.test.mo` and `test/pure/Map.test.mo`. Both compiled to the same wasm file, so a test running in parallel could load the other's wasm while it was being written, or after it was deleted. Each test now gets its own wasm file.

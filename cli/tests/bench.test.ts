@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from "@jest/globals";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "path";
 import { cli, useTempFixtures } from "./helpers";
 
@@ -23,6 +23,7 @@ describe("bench", () => {
   const makeTempFixture = useTempFixtures(
     path.join(import.meta.dirname, "bench"),
   );
+  const makeAnyTempFixture = useTempFixtures(import.meta.dirname);
 
   test("runs under EOP with the default gc", async () => {
     const cwd = path.join(import.meta.dirname, "bench");
@@ -203,6 +204,46 @@ args = ["-Werror", "-E=M0223,M0236,M0237"]
       rmSync(path.join(cwd, ".mops"), { recursive: true, force: true });
       rmSync(path.join(cwd, ".bench"), { recursive: true, force: true });
     }
+  });
+
+  // #935: comparing a branch with a baseline saved elsewhere, one file at a time.
+  test("--save and --compare take a directory, and a file's name selects only that file", async () => {
+    const cwd = await makeAnyTempFixture("bench-allocation");
+    const bench = path.join(cwd, "bench");
+    writeFileSync(
+      path.join(bench, "allocationBig.bench.mo"),
+      readFileSync(path.join(bench, "allocation.bench.mo"), "utf8"),
+    );
+    const base = path.join(cwd, "base");
+
+    const saved = await cli(["bench", "allocation", "--save", base], { cwd });
+    expect(saved.exitCode).toBe(0);
+    expect(saved.stdout).toMatch("bench/allocation.bench.mo");
+    expect(saved.stdout).not.toMatch("allocationBig");
+    expect(existsSync(path.join(cwd, ".bench"))).toBe(false);
+
+    const file = path.join(base, "allocation.bench.json");
+    const json = JSON.parse(readFileSync(file, "utf8"));
+    json.moc = "1.0.0";
+    json.results = json.results.map(
+      ([cell, res]: [string, Record<string, number>]) => [
+        cell,
+        cell === "array:a" ? { ...res, rts_heap_size: 4000 } : res,
+      ],
+    );
+    writeFileSync(file, JSON.stringify(json));
+
+    const compared = await cli(["bench", "allocation", "--compare", base], {
+      cwd,
+    });
+    expect(compared.exitCode).toBe(0);
+    expect(compared.stdout).toMatch(
+      "was saved with moc 1.0.0, but this run uses moc 2.0.0",
+    );
+    expect(compared.stdout).toMatch(
+      /\| bench\/allocation\.bench\.mo \| Heap\s+\| array \| a\s+\|\s+4_000 \|\s+8_024 \|/,
+    );
+    expect(compared.stdout).not.toMatch(/\| (noop|array) \| b /);
   });
 
   test("refuses two bench files whose results would share a file", async () => {

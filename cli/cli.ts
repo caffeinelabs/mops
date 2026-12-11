@@ -705,7 +705,7 @@ program
   .addArgument(
     new Argument(
       "[filter...]",
-      "benchmark names to run (default: every benchmark in bench/)",
+      "benchmarks to run: a file's name or path selects that file, other text every file whose name contains it (default: every benchmark in bench/)",
     ),
   )
   .description("Run benchmarks")
@@ -718,12 +718,15 @@ program
       .default("incremental"),
   )
   .addOption(
-    new Option("--save", "Save benchmark results to .bench/<filename>.json"),
+    new Option(
+      "--save [dir]",
+      "Save benchmark results to <dir>/<filename>.json (default dir: .bench)",
+    ),
   )
   .addOption(
     new Option(
-      "--compare",
-      "Run benchmark and compare results with .bench/<filename>.json",
+      "--compare [dir]",
+      "Compare results with <dir>/<filename>.json (default dir: .bench) and list every changed cell",
     ),
   )
   // .addOption(new Option('--force-gc', 'Force GC'))

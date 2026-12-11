@@ -11,7 +11,9 @@ Run Motoko benchmarks.
 mops bench [filter]
 ```
 
-Put your benchmark code in `*.bench.mo` files inside a `bench/` or `benchmark/` directory (nested subdirectories work too). With a `[filter]` argument, every `*<filter>*.mo` file under those directories runs — the `.bench.mo` suffix is not required for filtered files.
+Put your benchmark code in `*.bench.mo` files inside a `bench/` or `benchmark/` directory (nested subdirectories work too).
+
+A `[filter]` that names a benchmark file selects only that file: `mops bench sort` runs `bench/sort.bench.mo` but not `bench/sortBig.bench.mo`. A name can include its directories or the `.bench.mo` suffix (`mops bench a/sort`, `mops bench bench/sort.bench.mo`). Any other filter runs every `*<filter>*.mo` file under those directories; the `.bench.mo` suffix is not required for filtered files.
 
 Directories below the project root that are their own checkout — a git worktree, a submodule, a nested clone — are skipped, so a copy of the project checked out beside it does not contribute benchmarks.
 
@@ -62,13 +64,34 @@ The other collectors are for `moc` 1.x only. `moc` 2.0.0 removes legacy persiste
 
 ### `--save`
 
-Save benchmark results to `.bench/<filename>.json` file, such as `.bench/sort.bench.json` for `bench/sort.bench.mo`.
+Save benchmark results to `.bench/<filename>.json` file, such as `.bench/sort.bench.json` for `bench/sort.bench.mo`. Pass a directory to save there instead, relative to the current directory: `mops bench --save ../baseline`.
 
 When several benchmark files share a name in different directories, each one is saved under its path from the project root instead, with `__` between directories: `bench/a/sort.bench.mo` saves to `.bench/bench__a__sort.bench.json`. So when you add a file whose name is already taken, rename the existing results file to match before you run `--compare`.
 
 ### `--compare`
 
-Compare benchmark results with the results from `.bench/<filename>.json` file, named as in [`--save`](#--save).
+Compare benchmark results with the results from `.bench/<filename>.json` file, named as in [`--save`](#--save). Pass a directory to compare with the results saved there: `mops bench --compare ../baseline`.
+
+Each table cell shows its change in percent. After the tables, `mops bench` lists every changed cell of every file with its exact values:
+
+```
+Changes from the saved results
+
+| File                     | Metric       | Row   | Column | Before |  After |  Change |
+| :----------------------- | :----------- | :---- | :----- | -----: | -----: | ------: |
+| bench/sort.bench.mo      | Instructions | 1000  | quick  | 52_310 | 49_871 |  -4.66% |
+```
+
+If the saved results were measured with another `moc` version, PocketIC version, or GC, `mops bench` warns that the numbers are not comparable.
+
+To compare a branch with `main`, save a baseline from a checkout of `main` that has the branch's benchmark files, then compare with it on the branch:
+
+```
+git worktree add ../main-src main
+cp -r bench ../main-src/
+(cd ../main-src && mops bench --save ../baseline)
+mops bench --compare ../baseline
+```
 
 ### `--query`
 
