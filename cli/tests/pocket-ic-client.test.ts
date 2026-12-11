@@ -173,4 +173,34 @@ describe("stopPocketIc", () => {
     await stopPocketIc({ server: { stop } as never });
     expect(stop).toHaveBeenCalledTimes(1);
   });
+
+  // #934: a wedged server ignores SIGTERM and never answers the DELETE, so
+  // neither may hang the command.
+  test("kills a server that does not exit after SIGTERM", async () => {
+    jest.useFakeTimers();
+    try {
+      const tearDown = jest.fn(() => new Promise<void>(() => {}));
+      const stop = jest.fn(() => new Promise<void>(() => {}));
+      const kill = jest.fn();
+      const serverProcess = { exitCode: null, signalCode: null, kill };
+      const stopped = stopPocketIc({
+        client: { tearDown } as never,
+        server: { stop, serverProcess } as never,
+      });
+      await jest.advanceTimersByTimeAsync(10_000);
+      await stopped;
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(kill).toHaveBeenCalledWith("SIGKILL");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // `@dfinity/pic` waits for an `exit` event that already fired.
+  test("does not wait on a server that already exited", async () => {
+    const stop = jest.fn(() => new Promise<void>(() => {}));
+    const serverProcess = { exitCode: 1, signalCode: null, kill: jest.fn() };
+    await stopPocketIc({ server: { stop, serverProcess } as never });
+    expect(stop).not.toHaveBeenCalled();
+  });
 });
