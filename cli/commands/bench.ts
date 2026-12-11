@@ -440,7 +440,7 @@ function colorizePercent(percent: number, wrapInParens = false): string {
     percent == 0 ? "gray" : percent > 0 ? "red" : "green";
   let parens = wrapInParens ? ["(", ")"] : ["", ""];
   if (process.env.CI) {
-    return `$${parens[0]}{\\color{${color}}${percentText.replace("%", "\\\\%")}}${parens[1]}$`;
+    return `$${parens[0]}{\\color{${color}}${percentText.replaceAll("%", "\\\\%")}}${parens[1]}$`;
   } else {
     return `${parens[0]}${chalk[color](percentText)}${parens[1]}`;
   }
