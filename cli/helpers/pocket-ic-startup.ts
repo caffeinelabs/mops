@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import chalk from "chalk";
 import semver from "semver";
 import { FILE_PATH_REGEX } from "../constants.js";
@@ -113,7 +114,7 @@ export async function createClientOrStopServer<T>(
   try {
     return await createClient();
   } catch (error) {
-    await server.stop().catch(() => {});
+    await stopServer(server);
     throw error;
   }
 }
@@ -133,20 +134,58 @@ export async function stopPocketIc(
 ): Promise<void> {
   if (client) {
     if (!sigint || !server) {
-      await client.tearDown().catch(() => {});
+      await settleWithin(client.tearDown(), STOP_TIMEOUT_MS);
     }
     untrackAttachedPocketIc(client);
   }
-  await server?.stop().catch(() => {});
+  if (server) {
+    await stopServer(server);
+  }
+}
+
+// How long a wedged server gets to answer the instance DELETE, or to exit
+// after SIGTERM, which `@dfinity/pic` waits for with no timeout. Without a
+// bound the command hangs and hides the error that stopped it.
+const STOP_TIMEOUT_MS = 5000;
+
+async function stopServer(server: { stop(): Promise<void> }): Promise<void> {
+  // `serverProcess` is TS-private upstream but exists at runtime.
+  let proc = (server as unknown as { serverProcess?: ChildProcess })
+    .serverProcess;
+  // `stop()` waits for an `exit` event that an exited process never emits again.
+  if (proc && (proc.exitCode !== null || proc.signalCode !== null)) {
+    return;
+  }
+  if (!(await settleWithin(server.stop(), STOP_TIMEOUT_MS))) {
+    proc?.kill("SIGKILL");
+  }
+}
+
+// Resolves to whether `promise` settled (either way) within `ms`.
+async function settleWithin(
+  promise: Promise<unknown>,
+  ms: number,
+): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  let timeout = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([
+      promise.then(
+        () => true,
+        () => true,
+      ),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const attachedClients = new Set<{ tearDown(): Promise<void> }>();
 let attachedShuttingDown = false;
-
-// A wedged server must not make Ctrl+C hang: the instance DELETE gets this
-// long, then the process exits anyway (a leaked instance on an unreachable
-// server is unavoidable).
-const SIGNAL_TEARDOWN_TIMEOUT_MS = 5000;
 
 // A SIGINT listener replaces Node's default exit; after DELETE we must exit
 // ourselves — unless another listener (e.g. watch mode's) owns the exit path,
@@ -161,13 +200,12 @@ function onAttachedSignal(signal: NodeJS.Signals): void {
   attachedShuttingDown = true;
   const clients = [...attachedClients];
   attachedClients.clear();
-  const teardown = Promise.all(
-    clients.map((c) => c.tearDown().catch(() => {})),
-  );
-  const timeout = new Promise<void>((resolve) => {
-    setTimeout(resolve, SIGNAL_TEARDOWN_TIMEOUT_MS).unref();
-  });
-  void Promise.race([teardown, timeout]).then(() => {
+  // A wedged server must not make Ctrl+C hang (a leaked instance on an
+  // unreachable server is unavoidable).
+  void settleWithin(
+    Promise.all(clients.map((c) => c.tearDown().catch(() => {}))),
+    STOP_TIMEOUT_MS,
+  ).then(() => {
     if (process.listenerCount(signal) <= 1) {
       // eslint-disable-next-line no-restricted-properties
       process.exit(exitCode);

@@ -1,6 +1,6 @@
 {
   "tags": {
-    "latest": "3.8.1"
+    "latest": "3.8.2"
   },
   "versions": {
     "0.41.0": {
@@ -704,6 +704,14 @@
       "commitHash": "d710f0e9af35cc374d8eab2ee80ca4cc45a762b7",
       "url": "https://cli.mops.one/versions/3.8.1.tgz",
       "hash": "664e5726df781b9311987c70f1f6dc92e44010e21ff976fa9ededad7a5f7ad49"
+    },
+    "3.8.2": {
+      "time": 1797005587145,
+      "size": 2248413,
+      "relseaseNotes": "* `mops test` no longer fails at random when two test files share a name in different folders, such as `test/Map.test.mo` and `test/pure/Map.test.mo`. Both compiled to the same wasm file, so a test running in parallel could load the other's wasm while it was being written, or after it was deleted. Each test now gets its own wasm file.\n",
+      "commitHash": "41fcab4031f3c47acb901ae5e6caa6b91f7a65e1",
+      "url": "https://cli.mops.one/versions/3.8.2.tgz",
+      "hash": "78b76d36f73ed8aaf31cc14b13477976e22440d4e860699660d3737939cbc76a"
     }
   }
 }
