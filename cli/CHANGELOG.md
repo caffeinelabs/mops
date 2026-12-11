@@ -1,6 +1,8 @@
 # Mops CLI Changelog
 
 ## Next
+
+## 3.8.2
 - `mops test` no longer fails at random when two test files share a name in different folders, such as `test/Map.test.mo` and `test/pure/Map.test.mo`. Both compiled to the same wasm file, so a test running in parallel could load the other's wasm while it was being written, or after it was deleted. Each test now gets its own wasm file.
 
 ## 3.8.1
