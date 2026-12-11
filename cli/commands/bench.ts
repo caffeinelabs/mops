@@ -204,7 +204,11 @@ export async function bench(
     });
 
     let benchResults: Benchmarks = [];
-    let comparison: Comparison = { changes: [], mismatches: new Set() };
+    let comparison: Comparison = {
+      changes: [],
+      mismatches: new Set(),
+      compared: 0,
+    };
 
     await parallel(1, keyedFiles, async ([file, key]) => {
       if (!options.silent && !process.env.CI) {
@@ -435,6 +439,8 @@ type Comparison = {
   }[];
   // Saved results from another compiler, replica or GC are not comparable.
   mismatches: Set<string>;
+  // Bench files that had saved results to compare with.
+  compared: number;
 };
 
 function formatNumber(n: bigint | number): string {
@@ -456,7 +462,10 @@ function colorizePercent(percent: number, wrapInParens = false): string {
 
 // Every changed cell of every file, with exact values, so a reader doesn't
 // have to scan each table for the percentages.
-function printComparison({ changes, mismatches }: Comparison) {
+function printComparison({ changes, mismatches, compared }: Comparison) {
+  if (!compared) {
+    return;
+  }
   console.log("");
   for (let mismatch of mismatches) {
     console.log(chalk.yellow(mismatch));
@@ -621,6 +630,7 @@ async function runBenchFile(
         fs.readFileSync(prevResultsFile).toString(),
       );
       prevResults = new Map(prevResultsJson.results);
+      comparison.compared++;
       let mismatch = settingsMismatch(prevResultsJson, options);
       if (mismatch) {
         comparison.mismatches.add(mismatch);
