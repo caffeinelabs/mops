@@ -13,7 +13,7 @@ mops bench [filter]
 
 Put your benchmark code in `*.bench.mo` files inside a `bench/` or `benchmark/` directory (nested subdirectories work too).
 
-A `[filter]` that names a benchmark file selects only that file: `mops bench sort` runs `bench/sort.bench.mo` but not `bench/sortBig.bench.mo`. A name can include its directories or the `.bench.mo` suffix (`mops bench a/sort`, `mops bench bench/sort.bench.mo`). Any other filter runs every `*<filter>*.mo` file under those directories; the `.bench.mo` suffix is not required for filtered files.
+A `[filter]` that names a benchmark file selects only that file: `mops bench sort` runs `bench/sort.bench.mo` but not `bench/sortBig.bench.mo`. A name can include its directories from the project root or the `.bench.mo` suffix (`mops bench a/sort`, `mops bench bench/sort.bench.mo`). Any other filter runs every `*<filter>*.mo` file under those directories; the `.bench.mo` suffix is not required for filtered files.
 
 Directories below the project root that are their own checkout — a git worktree, a submodule, a nested clone — are skipped, so a copy of the project checked out beside it does not contribute benchmarks.
 
@@ -64,15 +64,18 @@ The other collectors are for `moc` 1.x only. `moc` 2.0.0 removes legacy persiste
 
 ### `--save`
 
-Save benchmark results to `.bench/<filename>.json` file, such as `.bench/sort.bench.json` for `bench/sort.bench.mo`. Pass a directory to save there instead, relative to the current directory: `mops bench --save ../baseline`.
+Save benchmark results to `.bench/<filename>.json` file, such as `.bench/sort.bench.json` for `bench/sort.bench.mo`.
+### `--save-dir`
+
+Save benchmark results to `<dir>/<filename>.json` instead of `.bench/`, with `<dir>` relative to the current directory: `mops bench --save-dir ../baseline`.
 
 When several benchmark files share a name in different directories, each one is saved under its path from the project root instead, with `__` between directories: `bench/a/sort.bench.mo` saves to `.bench/bench__a__sort.bench.json`. So when you add a file whose name is already taken, rename the existing results file to match before you run `--compare`.
 
 ### `--compare`
 
-Compare benchmark results with the results from `.bench/<filename>.json` file, named as in [`--save`](#--save). Pass a directory to compare with the results saved there: `mops bench --compare ../baseline`.
+Compare benchmark results with the results from `.bench/<filename>.json` file, named as in [`--save`](#--save).
 
-Each table cell shows its change in percent. After the tables, `mops bench` lists every changed cell of every file with its exact values:
+Each table cell shows its change in percent. After the tables, `mops bench` lists every cell that changed from the saved results, in every file, with its exact values:
 
 ```
 Changes from the saved results
@@ -84,13 +87,17 @@ Changes from the saved results
 
 If the saved results were measured with another `moc` version, PocketIC version, or GC, `mops bench` warns that the numbers are not comparable.
 
+### `--compare-dir`
+
+Compare with the results saved in `<dir>` instead of `.bench/`, with `<dir>` relative to the current directory.
+
 To compare a branch with `main`, save a baseline from a checkout of `main` that has the branch's benchmark files, then compare with it on the branch:
 
 ```
-git worktree add ../main-src main
-cp -r bench ../main-src/
-(cd ../main-src && mops bench --save ../baseline)
-mops bench --compare ../baseline
+git worktree add --detach ../main-src origin/main
+rm -rf ../main-src/bench && cp -r bench ../main-src/
+(cd ../main-src && mops bench --save-dir ../baseline)
+mops bench --compare-dir ../baseline
 ```
 
 ### `--query`

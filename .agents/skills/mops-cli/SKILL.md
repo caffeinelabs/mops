@@ -328,7 +328,7 @@ mops bench my-bench               # that file if one is named my-bench(.bench.mo
 mops bench --gc copying           # moc 1.x only: legacy GC (moc 2 has only incremental)
 mops bench --save                 # save results to .bench/<name>.json
 mops bench --compare              # compare with saved results, then list every changed cell
-mops bench --save ../base         # save to / compare with another directory
+mops bench --save-dir ../base     # save to another directory (--compare-dir to compare)
 mops bench -- -Werror             # pass extra moc flags
 ```
 

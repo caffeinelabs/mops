@@ -204,7 +204,7 @@ export async function bench(
     });
 
     let benchResults: Benchmarks = [];
-    let changes: CellChange[] = [];
+    let comparison: Comparison = { changes: [], mismatches: new Set() };
 
     await parallel(1, keyedFiles, async ([file, key]) => {
       if (!options.silent && !process.env.CI) {
@@ -217,13 +217,13 @@ export async function bench(
         key,
         options,
         replica,
-        changes,
+        comparison,
       );
       benchResults.push(benchResult);
     });
 
     if (options.compare && !options.silent) {
-      printChanges(changes);
+      printComparison(comparison);
     }
 
     if (!process.env.CI && !options.silent) {
@@ -403,7 +403,11 @@ function exactMatches(
     .join("/")
     .replace(/^\.\//, "")
     .replace(/(\.bench)?\.mo$/i, "");
+  let abs = path.resolve(filter);
   let exact = files.filter((file) => {
+    if (file === abs) {
+      return true;
+    }
     let rel = path
       .relative(rootDir, file)
       .split(path.sep)
@@ -420,13 +424,17 @@ function resultsDir(dir: boolean | string, rootDir: string): string {
     : path.join(rootDir, ".bench");
 }
 
-type CellChange = {
-  file: string;
-  metric: string;
-  row: string;
-  col: string;
-  before: number;
-  after: number;
+type Comparison = {
+  changes: {
+    file: string;
+    metric: string;
+    row: string;
+    col: string;
+    before: number;
+    after: number;
+  }[];
+  // Saved results from another compiler, replica or GC are not comparable.
+  mismatches: Set<string>;
 };
 
 function formatNumber(n: bigint | number): string {
@@ -448,8 +456,11 @@ function colorizePercent(percent: number, wrapInParens = false): string {
 
 // Every changed cell of every file, with exact values, so a reader doesn't
 // have to scan each table for the percentages.
-function printChanges(changes: CellChange[]) {
+function printComparison({ changes, mismatches }: Comparison) {
   console.log("");
+  for (let mismatch of mismatches) {
+    console.log(chalk.yellow(mismatch));
+  }
   if (!changes.length) {
     console.log("No changes from the saved results.");
     return;
@@ -466,9 +477,9 @@ function printChanges(changes: CellChange[]) {
     c.col,
     formatNumber(c.before),
     formatNumber(c.after),
-    colorizePercent(
-      c.before === 0 ? 0 : ((c.after - c.before) / c.before) * 100,
-    ),
+    c.before === 0
+      ? "new"
+      : colorizePercent(((c.after - c.before) / c.before) * 100),
   ]);
   console.log(
     markdownTable(
@@ -481,12 +492,10 @@ function printChanges(changes: CellChange[]) {
   );
 }
 
-// Results saved with another compiler, replica or GC are not comparable.
-function warnSettingsMismatch(
+function settingsMismatch(
   saved: Record<string, unknown>,
   options: BenchOptions,
-  savedFile: string,
-) {
+): string | undefined {
   let settings: [string, unknown, string][] = [
     ["moc", saved.moc, options.compilerVersion],
     ["pocket-ic", saved.replicaVersion, options.replicaVersion],
@@ -495,15 +504,12 @@ function warnSettingsMismatch(
   let differ = settings.filter(
     ([, before, now]) => before && now && before !== now,
   );
-  if (differ.length) {
-    let list = (i: 1 | 2) =>
-      differ.map((setting) => `${setting[0]} ${setting[i]}`).join(", ");
-    console.log(
-      chalk.yellow(
-        `${absToRel(savedFile)} was saved with ${list(1)}, but this run uses ${list(2)}, so the numbers are not comparable.`,
-      ),
-    );
+  if (!differ.length) {
+    return undefined;
   }
+  let list = (i: 1 | 2) =>
+    differ.map((setting) => `${setting[0]} ${setting[i]}`).join(", ");
+  return `The saved results were measured with ${list(1)}, but this run uses ${list(2)}, so the numbers are not comparable.`;
 }
 
 async function deployBenchFile(
@@ -592,7 +598,7 @@ async function runBenchFile(
   key: string,
   options: BenchOptions,
   replica: BenchReplica,
-  changes: CellChange[],
+  comparison: Comparison,
 ): Promise<Benchmark> {
   let rootDir = getRootDir();
 
@@ -615,8 +621,10 @@ async function runBenchFile(
         fs.readFileSync(prevResultsFile).toString(),
       );
       prevResults = new Map(prevResultsJson.results);
-      options.silent ||
-        warnSettingsMismatch(prevResultsJson, options, prevResultsFile);
+      let mismatch = settingsMismatch(prevResultsJson, options);
+      if (mismatch) {
+        comparison.mismatches.add(mismatch);
+      }
     } else {
       console.log(
         chalk.yellow(`No previous results found "${prevResultsFile}"`),
@@ -779,11 +787,15 @@ async function runBenchFile(
       let prevRes = prevResults?.get(`${row}:${col}`);
       if (prevRes) {
         for (let [metric, name, scale] of TABLE_METRICS) {
+          // Results saved by an older mops can lack a metric.
+          if (prevRes[metric] == null) {
+            continue;
+          }
           // Saved results hold numbers, not bigints.
           let before = Number(BigInt(prevRes[metric]) * scale);
           let after = Number(res[metric] * scale);
           if (before !== after) {
-            changes.push({
+            comparison.changes.push({
               file: absToRel(file),
               metric: name,
               row,

@@ -718,15 +718,24 @@ program
       .default("incremental"),
   )
   .addOption(
+    new Option("--save", "Save benchmark results to .bench/<filename>.json"),
+  )
+  .addOption(
     new Option(
-      "--save [dir]",
-      "Save benchmark results to <dir>/<filename>.json (default dir: .bench)",
+      "--save-dir <dir>",
+      "Save benchmark results to <dir>/<filename>.json instead",
     ),
   )
   .addOption(
     new Option(
-      "--compare [dir]",
-      "Compare results with <dir>/<filename>.json (default dir: .bench) and list every changed cell",
+      "--compare",
+      "Compare results with .bench/<filename>.json and list every changed cell",
+    ),
+  )
+  .addOption(
+    new Option(
+      "--compare-dir <dir>",
+      "Compare results with <dir>/<filename>.json instead",
     ),
   )
   // .addOption(new Option('--force-gc', 'Force GC'))
@@ -764,7 +773,13 @@ program
     const { extraArgs, args } = parseExtraArgs(filterArr);
     const filter = args[0] ?? "";
     await installAllOrExit(options);
-    await bench(filter, { ...options, extraArgs });
+    let { saveDir, compareDir, ...benchOptions } = options;
+    await bench(filter, {
+      ...benchOptions,
+      save: saveDir ?? options.save,
+      compare: compareDir ?? options.compare,
+      extraArgs,
+    });
   });
 
 // template

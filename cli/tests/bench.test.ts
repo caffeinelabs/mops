@@ -207,7 +207,7 @@ args = ["-Werror", "-E=M0223,M0236,M0237"]
   });
 
   // #935: comparing a branch with a baseline saved elsewhere, one file at a time.
-  test("--save and --compare take a directory, and a file's name selects only that file", async () => {
+  test("--save-dir and --compare-dir take a directory, and a file's name selects only that file", async () => {
     const cwd = await makeAnyTempFixture("bench-allocation");
     const bench = path.join(cwd, "bench");
     writeFileSync(
@@ -216,7 +216,9 @@ args = ["-Werror", "-E=M0223,M0236,M0237"]
     );
     const base = path.join(cwd, "base");
 
-    const saved = await cli(["bench", "allocation", "--save", base], { cwd });
+    const saved = await cli(["bench", "allocation", "--save-dir", base], {
+      cwd,
+    });
     expect(saved.exitCode).toBe(0);
     expect(saved.stdout).toMatch("bench/allocation.bench.mo");
     expect(saved.stdout).not.toMatch("allocationBig");
@@ -233,12 +235,12 @@ args = ["-Werror", "-E=M0223,M0236,M0237"]
     );
     writeFileSync(file, JSON.stringify(json));
 
-    const compared = await cli(["bench", "allocation", "--compare", base], {
+    const compared = await cli(["bench", "allocation", "--compare-dir", base], {
       cwd,
     });
     expect(compared.exitCode).toBe(0);
     expect(compared.stdout).toMatch(
-      "was saved with moc 1.0.0, but this run uses moc 2.0.0",
+      "The saved results were measured with moc 1.0.0, but this run uses moc 2.0.0",
     );
     expect(compared.stdout).toMatch(
       /\| bench\/allocation\.bench\.mo \| Heap\s+\| array \| a\s+\|\s+4_000 \|\s+8_024 \|/,
