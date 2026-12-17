@@ -4,7 +4,7 @@ use toml_edit::{Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, Val
 /// The values of a TOML document as JSON. Datetimes become strings.
 pub fn to_json(text: &str) -> Result<Json, String> {
     let doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
-    Ok(table_to_json(doc.as_table()))
+    table_to_json(doc.as_table())
 }
 
 /// A TOML table holding the values of a JSON object, laid out as `smol-toml`
@@ -35,35 +35,48 @@ pub fn from_json(object: &Map<String, Json>) -> Table {
     table
 }
 
-fn table_to_json(table: &Table) -> Json {
+fn table_to_json(table: &Table) -> Result<Json, String> {
     let mut object = Map::new();
     for (key, item) in table {
         let value = match item {
             Item::None => continue,
-            Item::Value(value) => value_to_json(value),
-            Item::Table(table) => table_to_json(table),
-            Item::ArrayOfTables(array) => Json::Array(array.iter().map(table_to_json).collect()),
+            Item::Value(value) => value_to_json(value)?,
+            Item::Table(table) => table_to_json(table)?,
+            Item::ArrayOfTables(array) => {
+                Json::Array(array.iter().map(table_to_json).collect::<Result<_, _>>()?)
+            }
         };
         object.insert(key.to_string(), value);
     }
-    Json::Object(object)
+    Ok(Json::Object(object))
 }
 
-fn value_to_json(value: &Value) -> Json {
-    match value {
+/// JavaScript numbers hold integers exactly only up to 2^53 - 1.
+const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
+
+fn value_to_json(value: &Value) -> Result<Json, String> {
+    Ok(match value {
         Value::String(s) => Json::String(s.value().clone()),
+        Value::Integer(i) if i.value().abs() > MAX_SAFE_INTEGER => {
+            return Err(format!(
+                "integer {} cannot be represented losslessly",
+                i.value()
+            ))
+        }
         Value::Integer(i) => Json::Number((*i.value()).into()),
         Value::Float(f) => Number::from_f64(*f.value()).map_or(Json::Null, Json::Number),
         Value::Boolean(b) => Json::Bool(*b.value()),
         Value::Datetime(d) => Json::String(d.value().to_string()),
-        Value::Array(array) => Json::Array(array.iter().map(value_to_json).collect()),
+        Value::Array(array) => {
+            Json::Array(array.iter().map(value_to_json).collect::<Result<_, _>>()?)
+        }
         Value::InlineTable(table) => Json::Object(
             table
                 .iter()
-                .map(|(key, value)| (key.to_string(), value_to_json(value)))
-                .collect(),
+                .map(|(key, value)| Ok((key.to_string(), value_to_json(value)?)))
+                .collect::<Result<_, String>>()?,
         ),
-    }
+    })
 }
 
 fn json_to_value(json: &Json) -> Value {
