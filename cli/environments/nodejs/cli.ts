@@ -1,12 +1,5 @@
-import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { setWasmBindings } from "../../wasm.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const wasm = require(path.join(__dirname, "../../wasm/pkg/nodejs/wasm.js"));
-
-setWasmBindings(wasm);
+// Its own module so the bindings are set before cli.js runs a command:
+// imports evaluate in order, before the importing module's body.
+import "./init-wasm.js";
 
 export * from "../../cli.js";

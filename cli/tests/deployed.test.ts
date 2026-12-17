@@ -96,11 +96,37 @@ describe("deployed", () => {
       const result = await cli(["deployed", "init"], { cwd });
       expect(result.exitCode).toBe(0);
 
-      const after = readFileSync(tomlPath, "utf-8");
-      expect(after).toMatch(/\[canisters\.backend\]/);
-      expect(after).toMatch(/main\s*=\s*"main\.mo"/);
-      expect(after).toMatch(/\[canisters\.backend\.check-stable\]/);
-      expect(after).toMatch(/path\s*=\s*"deployed\/backend\.most"/);
+      expect(readFileSync(tomlPath, "utf-8")).toBe(
+        [
+          "[toolchain]",
+          'moc = "1.16.1"',
+          "",
+          "[canisters]",
+          "",
+          "[canisters.backend]",
+          'main = "main.mo"',
+          "",
+          "[canisters.backend.check-stable]",
+          'path = "deployed/backend.most"',
+          "",
+        ].join("\n"),
+      );
+    });
+
+    test("init for an inline canister table edits it in place", async () => {
+      const cwd = await makeTempFixture("basic");
+      const tomlPath = path.join(cwd, "mops.toml");
+      await writeFile(
+        tomlPath,
+        '[toolchain]\nmoc = "1.16.1"\n\n[canisters]\nbackend = { main = "main.mo" } # entry point\n',
+      );
+
+      const result = await cli(["deployed", "init"], { cwd });
+      expect(result.exitCode).toBe(0);
+
+      expect(readFileSync(tomlPath, "utf-8")).toBe(
+        '[toolchain]\nmoc = "1.16.1"\n\n[canisters]\nbackend = { main = "main.mo", check-stable = { path = "deployed/backend.most" } } # entry point\n',
+      );
     });
 
     test("errors on unknown canister name", async () => {

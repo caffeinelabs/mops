@@ -63,10 +63,6 @@ Idempotent — re-running is a no-op when both checks already hold.
 
 - `--dir <dir>` — destination directory. Default: `[deployed].dir` or `deployed`.
 
-:::note
-`mops deployed init` writes to `mops.toml` via the same machinery as `mops add` / `mops remove`: comments and custom formatting in the config are not preserved.
-:::
-
 ## `[deployed]` config
 
 ```toml

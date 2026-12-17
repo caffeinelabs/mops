@@ -1,3 +1,4 @@
+mod toml_patch;
 mod utils;
 mod wasm_utils;
 
@@ -100,4 +101,11 @@ mod tests {
             error
         );
     }
+}
+
+/// `original` TOML rewritten to hold the values of `updated`, keeping the comments and formatting
+/// of everything that did not change.
+#[wasm_bindgen]
+pub fn patch_toml(original: &str, updated: &str) -> JsResult<String> {
+    toml_patch::patch(original, updated).map_err(|e| JsError::new(&e))
 }

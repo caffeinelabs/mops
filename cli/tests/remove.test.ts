@@ -21,8 +21,19 @@ describe("mops remove", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/Package removed one = "\.\/packages\/one"/);
 
+    // Only `one` and the comment above it go (#926)
     const config = readFileSync(path.join(cwd, "mops.toml"), "utf8");
-    expect(config).not.toMatch(/one\s*=/);
+    expect(config).toBe(
+      [
+        "[dependencies]",
+        'two = "./packages/two" # pinned to the local copy',
+        "",
+        "[moc]",
+        "# Comments and formatting outside the removed dependency stay as written.",
+        'args = ["--max-stable-pages", "2097152"]',
+        "",
+      ].join("\n"),
+    );
     // the dep source itself is the user's own code — untouched
     expect(existsSync(path.join(cwd, "packages/one/mops.toml"))).toBe(true);
   });
