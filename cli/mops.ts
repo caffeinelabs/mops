@@ -183,9 +183,18 @@ export function parseDepValue(name: string, value: string): Dependency {
   }
 }
 
+// Resolution reads each dependency's mops.toml several times; JSON.parse is
+// much cheaper than parsing TOML again.
+let parsedToml = new Map<string, string>();
+
 export function readConfig(configFile = getClosestConfigFile()): Config {
   let text = fs.readFileSync(configFile).toString();
-  let toml = JSON.parse(getWasmBindings().parse_toml(text));
+  let json = parsedToml.get(text);
+  if (json === undefined) {
+    json = getWasmBindings().parse_toml(text);
+    parsedToml.set(text, json);
+  }
+  let toml = JSON.parse(json);
 
   let processDeps = (deps: any) => {
     Object.entries(deps).forEach(([name, data]) => {
