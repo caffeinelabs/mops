@@ -1,3 +1,4 @@
+mod toml_json;
 mod toml_patch;
 mod utils;
 mod wasm_utils;
@@ -103,9 +104,22 @@ mod tests {
     }
 }
 
-/// `original` TOML rewritten to hold the values of `updated`, keeping the comments and formatting
-/// of everything that did not change.
+/// The values of a TOML document, as a JSON string.
 #[wasm_bindgen]
-pub fn patch_toml(original: &str, updated: &str) -> JsResult<String> {
-    toml_patch::patch(original, updated).map_err(|e| JsError::new(&e))
+pub fn parse_toml(text: &str) -> JsResult<String> {
+    toml_json::to_json(text)
+        .map(|json| json.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
+/// `original` TOML rewritten to hold the values of the JSON object `updated`, keeping the comments
+/// and formatting of everything that did not change. An empty `original` gives a new document.
+#[wasm_bindgen]
+pub fn write_toml(original: &str, updated: &str) -> JsResult<String> {
+    let updated: serde_json::Value =
+        serde_json::from_str(updated).map_err(|e| JsError::new(&e.to_string()))?;
+    let updated = updated
+        .as_object()
+        .ok_or_else(|| JsError::new("expected a JSON object"))?;
+    toml_patch::patch(original, &toml_json::from_json(updated)).map_err(|e| JsError::new(&e))
 }

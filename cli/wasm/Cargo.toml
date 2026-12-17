@@ -15,3 +15,4 @@ candid = "0.10"
 candid_parser = "0.2"
 walrus = "0.24.4"
 toml_edit = "0.25"
+serde_json = { version = "1.0", features = ["preserve_order"] }
