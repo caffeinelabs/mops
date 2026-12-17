@@ -2,7 +2,6 @@ import process from "node:process";
 import path from "node:path";
 import fs from "node:fs";
 import { Identity } from "@icp-sdk/core/agent";
-import TOML from "smol-toml";
 import chalk from "chalk";
 import prompts from "prompts";
 import { decodeFile } from "./pem.js";
@@ -186,7 +185,7 @@ export function parseDepValue(name: string, value: string): Dependency {
 
 export function readConfig(configFile = getClosestConfigFile()): Config {
   let text = fs.readFileSync(configFile).toString();
-  let toml = TOML.parse(text);
+  let toml = JSON.parse(getWasmBindings().parse_toml(text));
 
   let processDeps = (deps: any) => {
     Object.entries(deps).forEach(([name, data]) => {
@@ -244,14 +243,13 @@ export function writeConfig(
     },
   );
 
-  let text = TOML.stringify(resConfig).trim();
-  if (fs.existsSync(configFile)) {
-    text = getWasmBindings().patch_toml(
-      fs.readFileSync(configFile).toString(),
-      text,
-    );
-  }
-  fs.writeFileSync(configFile, text);
+  let original = fs.existsSync(configFile)
+    ? fs.readFileSync(configFile).toString()
+    : "";
+  fs.writeFileSync(
+    configFile,
+    getWasmBindings().write_toml(original, JSON.stringify(resConfig)),
+  );
 }
 
 export function formatDir(name: string, version: string) {

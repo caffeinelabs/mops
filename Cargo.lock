@@ -1049,6 +1049,7 @@ version = "1.0.145"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "402a6f66d8c709116cf22f558eab210f5a50187f702eb4d7e5ef38d9a7f1c79c"
 dependencies = [
+ "indexmap 2.12.1",
  "itoa",
  "memchr",
  "ryu",
@@ -1416,6 +1417,7 @@ dependencies = [
  "candid_parser",
  "serde",
  "serde-wasm-bindgen",
+ "serde_json",
  "toml_edit 0.25.6+spec-1.1.0",
  "walrus",
  "wasm-bindgen",

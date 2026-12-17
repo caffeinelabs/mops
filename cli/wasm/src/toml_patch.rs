@@ -3,10 +3,9 @@ use toml_edit::{Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, Val
 /// Rewrites `original` so that it holds the values of `updated`, keeping the
 /// comments, whitespace and formatting of every key whose value is unchanged.
 /// Changed values keep their surrounding comments; new keys are appended.
-pub fn patch(original: &str, updated: &str) -> Result<String, String> {
+pub fn patch(original: &str, updated: &Table) -> Result<String, String> {
     let mut doc: DocumentMut = original.parse().map_err(|e| format!("{e}"))?;
-    let new: DocumentMut = updated.parse().map_err(|e| format!("{e}"))?;
-    patch_table(doc.as_table_mut(), new.as_table());
+    patch_table(doc.as_table_mut(), updated);
     let mut text = doc.to_string();
     if !original.ends_with('\n') && text.ends_with('\n') {
         text.pop();
@@ -122,6 +121,8 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         }
         (Value::Boolean(a), Value::Boolean(b)) => a.value() == b.value(),
         (Value::Datetime(a), Value::Datetime(b)) => a.value() == b.value(),
+        // Datetimes are read as strings.
+        (Value::Datetime(a), Value::String(b)) => a.value().to_string() == *b.value(),
         _ => false,
     }
 }
