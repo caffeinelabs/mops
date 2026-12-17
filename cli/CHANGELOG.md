@@ -1,6 +1,8 @@
 # Mops CLI Changelog
 
 ## Next
+
+## 3.9.0
 - Commands that edit `mops.toml`, such as `mops add`, `mops remove`, `mops update` and `mops toolchain use`, keep its comments and formatting. They change only the keys they edit; before, they rewrote the whole file, which deleted every comment and reformatted arrays (#926).
 - `mops.toml` is now read with the same TOML parser that edits it, Rust's `toml_edit`, built into the CLI's Wasm module, so the two can't disagree on what a valid file is. `smol-toml` is removed. A `mops.toml` that a command creates writes arrays as `["a"]` instead of `[ "a" ]`.
 - **Behaviour change**: a `mops bench` filter that names a benchmark file runs only that file. `mops bench sort` runs `bench/sort.bench.mo` but no longer `bench/sortBig.bench.mo`. The name can include directories or the `.bench.mo` suffix, such as `mops bench bench/sort.bench.mo`. A filter that names no file still runs every file whose name contains it.
